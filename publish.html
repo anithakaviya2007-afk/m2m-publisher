@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>HiveMQ Secure Publisher</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; background: #f4f4f9; text-align: center; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 400px; margin: auto; }
+        input { width: 90%; padding: 10px; margin: 10px 0; border: 1px solid #ccc; border-radius: 4px; }
+        button { width: 95%; padding: 10px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        #status { font-weight: bold; margin-bottom: 20px; display: block; }
+        .on { color: #28a745; }
+        .off { color: #dc3545; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>RTC Control Panel</h2>
+    <span id="status" class="off">Connecting...</span>
+
+    <input type="text" id="subtopic" placeholder="Sub-topic (e.g., relay1)" value="data">
+    <input type="text" id="message" placeholder="Message to send">
+    <button onclick="publish()">Publish to rtc/cblock/</button>
+    
+    <p style="font-size: 0.8em; color: #666; margin-top: 15px;">
+        Connected as: <span id="clientName"></span>
+    </p>
+</div>
+
+<script>
+    // 1. Generate a unique ID to prevent being kicked by the broker
+    const randomId = "ram_" + Math.random().toString(16).substring(2, 8);
+    document.getElementById('clientName').innerText = randomId;
+
+    // 2. Setup Client (Host, Port, ClientID)
+    const client = new Paho.MQTT.Client("broker.hivemq.com", 8884, randomId);
+
+    // 3. Connection Options
+    const options = {
+        useSSL: true, // MUST be true for port 8884
+        timeout: 3,
+        onSuccess: () => {
+            document.getElementById("status").innerText = "Connected";
+            document.getElementById("status").className = "on";
+            console.log("Connected successfully as " + randomId);
+        },
+        onFailure: (err) => {
+            document.getElementById("status").innerText = "Connection Failed";
+            document.getElementById("status").className = "off";
+            console.error(err);
+        }
+    };
+
+    client.connect(options);
+
+    // 4. Publish Function
+    function publish() {
+        if (!client.isConnected()) return alert("Not connected!");
+
+        let sub = document.getElementById("subtopic").value;
+        let msgStr = document.getElementById("message").value;
+        
+        let message = new Paho.MQTT.Message(msgStr);
+        message.destinationName = "rtc/cblock/" + sub;
+        
+        client.send(message);
+        console.log("Sent to: " + message.destinationName);
+    }
+
+    // Handle connection lost
+    client.onConnectionLost = (responseObject) => {
+        document.getElementById("status").innerText = "Disconnected";
+        document.getElementById("status").className = "off";
+        if (responseObject.errorCode !== 0) {
+            console.log("Lost connection: " + responseObject.errorMessage);
+        }
+    };
+</script>
+
+</body>
+</html>
